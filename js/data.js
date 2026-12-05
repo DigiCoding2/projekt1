@@ -1,6 +1,11 @@
 /*
- * STUDIENINHALTE
- * --------------
+ * BEISPIEL-FÄCHER (optional)
+ * --------------------------
+ * Die Seite startet leer – Fächer, Themen und Karten legst du direkt auf der Seite an
+ * oder importierst sie als CSV/Excel/JSON.
+ * Diese Datei liefert nur die Vorlage für den Button „Beispiel-Fächer laden“.
+ * Wer keine Beispiele möchte, kann TEMPLATE_SUBJECTS einfach leer lassen: const TEMPLATE_SUBJECTS = [];
+ *
  * Aufbau:
  *   Fach  -> topics (Themen)  -> cards (Karteikarten)
  *   Karte -> { id, front: "Frage / Begriff", back: "Antwort / Erklärung" }
@@ -14,7 +19,7 @@
  * Farben: "green", "pink", "purple"
  */
 
-const SUBJECTS = [
+const TEMPLATE_SUBJECTS = [
   /* ==========================================================
    * BUSINESSPLANUNG (Lila)
    * ========================================================== */
