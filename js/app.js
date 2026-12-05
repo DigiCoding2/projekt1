@@ -172,7 +172,7 @@ function renderDashboard() {
         const topics = topicsOf(s);
         const st = statsOf(allCards(s));
         return `
-          <a class="subject-tile" data-color="${s.color}" href="#/fach/${s.id}">
+          <div class="subject-tile" data-color="${s.color}">
             <div class="tile-head">
               <span class="tile-icon">${s.icon}</span>
               <div class="ring-wrap">${ring(st.percent)}</div>
@@ -186,8 +186,11 @@ function renderDashboard() {
               <li><strong>${st.known}</strong> gewusst</li>
             </ul>
             <p class="tile-quiz">${quizInfo(s.id + ':alle')}</p>
-            <span class="tile-cta">Fach öffnen →</span>
-          </a>`;
+            <div class="tile-buttons">
+              <a class="btn primary small" href="#/fach/${s.id}">Fach öffnen</a>
+              <a class="btn outline small ${st.total >= 2 ? '' : 'disabled'}" href="#/fach/${s.id}/quiz/alle">✏️ Quiz starten</a>
+            </div>
+          </div>`;
       }).join('')}
     </section>
 
@@ -452,8 +455,8 @@ function renderCards(subject, tid) {
  * ============================================================ */
 const QUIZ_LENGTH = 10;
 
-function buildQuiz(pool, distractorPool) {
-  return shuffle(pool).slice(0, QUIZ_LENGTH).map(card => {
+function buildQuiz(pool, distractorPool, length) {
+  return shuffle(pool).slice(0, length || QUIZ_LENGTH).map(card => {
     const wrong = shuffle(
       [...new Set(distractorPool.filter(c => c.id !== card.id && c.back !== card.back).map(c => c.back))]
     ).slice(0, 3);
@@ -470,14 +473,38 @@ function renderQuiz(subject, tid) {
   const title = topic ? topic.title : 'Ganzes Fach';
   const quizKey = subject.id + ':' + (topic ? topic.id : 'alle');
 
-  let questions, idx, score, answered, mistakes;
+  let questions, idx, score, answered, mistakes, length;
+
+  // Falsche Antworten möglichst aus demselben Thema (ähnlichere Antworten = schwierigeres Quiz)
+  const topicOfCard = {};
+  topicsOf(subject).forEach(t => t.cards.forEach(c => { topicOfCard[c.id] = t.cards; }));
 
   function start() {
-    // Falsche Antworten aus dem Thema, bei Bedarf aus dem ganzen Fach ergänzen
-    const distractors = pool.length >= 4 ? pool : allCards(subject);
-    questions = buildQuiz(pool, distractors);
+    const subjectCards = allCards(subject);
+    questions = shuffle(pool).slice(0, length).map(card => {
+      const own = topicOfCard[card.id] || pool;
+      const distractors = own.length >= 4 ? own : subjectCards;
+      return buildQuiz([card], distractors, 1)[0];
+    });
     idx = 0; score = 0; answered = false; mistakes = [];
     draw();
+  }
+
+  function setup() {
+    const choices = [10, 20, pool.length].filter((n, i, a) => n <= pool.length && a.indexOf(n) === i);
+    $app.innerHTML = head() + `
+      <div class="done-box quiz-setup">
+        <p class="done-emoji">✏️</p>
+        <h2>Wie viele Fragen?</h2>
+        <p class="muted">${pool.length} Karten stehen für dieses Quiz zur Verfügung.</p>
+        <div class="length-options">
+          ${choices.map(n => `<button class="btn ${n === pool.length ? 'primary' : 'outline'}" type="button" data-n="${n}">
+            ${n === pool.length ? 'Alle ' + n + ' (Lernerfolg messen)' : n + ' Fragen'}</button>`).join('')}
+        </div>
+      </div>`;
+    $app.querySelectorAll('[data-n]').forEach(b =>
+      b.addEventListener('click', () => { length = Number(b.dataset.n); start(); })
+    );
   }
 
   function head() {
@@ -592,7 +619,8 @@ function renderQuiz(subject, tid) {
   };
   document.addEventListener('keydown', keyHandler);
 
-  start();
+  if (pool.length > QUIZ_LENGTH) setup();
+  else { length = pool.length; start(); }
 }
 
 /* ============================================================
